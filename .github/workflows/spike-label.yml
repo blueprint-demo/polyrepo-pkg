@@ -1,0 +1,16 @@
+# Temporary spike: a labeled event of a pull request runs this workflow with no permissions, and its completion
+# should start the workflow_run trigger of auto-merge.yml on main, which listens to the workflow name ci.
+name: ci
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  label:
+    if: github.event.label.name == 'spike-m224'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "labeled ${{ github.event.pull_request.head.sha }}"
