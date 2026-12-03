@@ -1,0 +1,37 @@
+name: auto-merge-label
+
+# Tells auto-merge.yml that the auto-merge label was added to a pull request. A workflow_run event cannot follow a label
+# event directly, and the pull_request_target event is blocked by default in a public repository, so this workflow runs on
+# pull_request and auto-merge.yml follows its end with workflow_run.
+# This workflow has no permission, no secret and no token: its file comes from the merge ref of the pull request, so the
+# author of a pull request can change it, and nothing in it may reach the GitHub App token. The App token is made only by the
+# merge job of auto-merge.yml, which runs from the default branch.
+# The job runs only for the auto-merge label, on a pull request of this repository, and not for a Release PR (its branch starts
+# with release-please--). For any other label the job is skipped, and auto-merge.yml does not run its decision for a skipped run.
+# The label value is written in when the repository is composed (scripts/merge/merge-config.json has the same one).
+on:
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # a loop of a template script asks twice at most and the CI gate asks twice (decision self-hosted-job-no-wait)
+  POLL_TRIES: "2"
+  CI_GATE_TRIES: "2"
+  CI_GATE_QUEUE_TRIES: "0"
+
+jobs:
+  label:
+    if: >-
+      github.event.label.name == 'auto-merge'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && !startsWith(github.event.pull_request.head.ref, 'release-please--')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "the auto-merge label was added to pull request ${{ github.event.pull_request.number }}"
