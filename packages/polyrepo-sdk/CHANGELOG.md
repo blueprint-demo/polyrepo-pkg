@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0-beta.1](https://github.com/blueprint-demo/polyrepo-pkg/compare/polyrepo-sdk/v0.1.0...polyrepo-sdk/v0.2.0-beta.1) (2026-12-03)
+
+
+### Added
+
+* **polyrepo-sdk:** 為 v0.3.0 補一項變更 ([#297](https://github.com/blueprint-demo/polyrepo-pkg/issues/297)) ([30198a3](https://github.com/blueprint-demo/polyrepo-pkg/commit/30198a3bbb1c3cf2763168cea3e50493ee6c7816))
+
 ## [0.1.0](https://github.com/blueprint-demo/polyrepo-pkg/compare/polyrepo-sdk/v0.1.0-beta.1...polyrepo-sdk/v0.1.0) (2026-12-03)
 
 
