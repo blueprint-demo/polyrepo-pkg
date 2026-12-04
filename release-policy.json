@@ -1,0 +1,31 @@
+{
+  "$schema": "./schemas/release-policy.schema.json",
+  "product": {
+    "name": "polyrepo",
+    "primary": "blueprint-demo/polyrepo"
+  },
+  "access": "public",
+  "scope": "@blueprint-demo",
+  "units": {
+    "polyrepo-sdk": {
+      "kind": "sdk",
+      "stages": [
+        "beta",
+        "ga"
+      ]
+    },
+    "polyrepo-sdk-py": {
+      "kind": "sdk",
+      "stages": [
+        "beta",
+        "ga"
+      ]
+    },
+    "polyrepo-pkg-facts": {
+      "kind": "package",
+      "stages": [
+        "ga"
+      ]
+    }
+  }
+}
