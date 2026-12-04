@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/blueprint-demo/polyrepo-pkg/compare/polyrepo-sdk/v0.2.0-beta.1...polyrepo-sdk/v0.2.0) (2026-12-04)
+
+
+### chore
+
+* **release/v0.3:** polyrepo-sdk 0.2.0 ([c2bc520](https://github.com/blueprint-demo/polyrepo-pkg/commit/c2bc52069b07c271fcacd278d9380d54bd7d3976))
+
 ## [0.2.0-beta.1](https://github.com/blueprint-demo/polyrepo-pkg/compare/polyrepo-sdk/v0.1.0...polyrepo-sdk/v0.2.0-beta.1) (2026-12-04)
 
 
