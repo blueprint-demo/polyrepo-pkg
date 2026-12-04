@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0](https://github.com/blueprint-demo/polyrepo-pkg/compare/polyrepo-sdk-py/v0.1.0-beta.1...polyrepo-sdk-py/v0.1.0) (2026-12-04)
+
+
+### chore
+
+* **release/v0.1:** polyrepo-sdk-py 0.1.0 ([f83b6d0](https://github.com/blueprint-demo/polyrepo-pkg/commit/f83b6d060ee3a81cd45de935f394bda5748a3827))
+
 ## 0.1.0-beta.1 (2026-12-04)
 
 
