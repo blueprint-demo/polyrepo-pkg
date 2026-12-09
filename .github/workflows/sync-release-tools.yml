@@ -8,7 +8,7 @@ name: sync-release-tools
 # release-please.yml 讀的是發布分支上的檔，已開著的發布線要靠這支把 scripts/release/ 的新腳本帶過去，釘版與合回的步驟才找得到。
 #
 # 另可手動觸發（後備，事件沒接到時補做）：輸入發布線，沒填就處理全部開著的線。手動觸發需要 GitHub App，沒有 App 的倉跑它會在
-# create-github-app-token 失敗。事件觸發時沒有 App 的倉整個 job 略過、結論成功，照舊在本機跑 scripts/release/sync-release-tools.sh。
+# 共用的取權杖步驟（.github/actions/app-token）失敗。事件觸發時沒有 App 的倉整個 job 略過、結論成功，照舊在本機跑 scripts/release/sync-release-tools.sh。
 # 推送用 GitHub App 的權杖：GITHUB_TOKEN 推的分支不觸發 ci，推進階段的 CI 閘就等不到那個 commit 的 ci；
 # 而且推 .github/workflows 的變更要 App 有 Workflows 的寫入權限（Contents、Pull requests、Issues、Workflows）。
 # 手動觸發時先檢查觸發者（倉層變數 RELEASE_TRIGGER_ACTORS，逗號分隔的帳號，沒設時不限制，比對的是 github.triggering_actor），
@@ -54,6 +54,10 @@ jobs:
     if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || vars.RELEASE_PLEASE_APP_CLIENT_ID != '')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # OIDC login to the secret service, for the shared App token step
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Default branch, read only
         uses: actions/checkout@v7
@@ -67,10 +71,9 @@ jobs:
           ALLOWED_ACTORS: ${{ vars.RELEASE_TRIGGER_ACTORS }}
         run: bash scripts/release/check-trigger-actor.sh
       - id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: ./.github/actions/app-token
         with:
           client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
       # the whole history and every branch: train_commits_not_on_main reads origin/main and origin/release/*. The token stays in the
       # checkout, so the push of the script is the one of the App
       - name: Default branch with the history, pushing as the App

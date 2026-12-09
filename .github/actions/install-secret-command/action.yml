@@ -1,0 +1,59 @@
+name: install-secret-command
+description: >
+  Installs the command that talks to the secret service and puts it on PATH. The download needs no token. The archive is checked
+  against the checksum file of the same release before anything of it runs, and a mismatch fails the step. The fetch step and the
+  workflow that syncs the templates both call this step, so the install code is kept in this one file.
+runs:
+  using: composite
+  steps:
+    - name: Install keyvoke 0.6.0
+      shell: bash
+      env:
+        COMMAND: "keyvoke"
+        VERSION: "0.6.0"
+        REPOSITORY: "unikeel/homebrew-tap"
+        TAG_TEMPLATE: "keyvoke-cli/v<version>"
+        ARCHIVE_TEMPLATE: "keyvoke-<version>-<os>-<arch>.tar.gz"
+        CHECKSUMS_TEMPLATE: "keyvoke-<version>.sha256"
+      run: |
+        set -euo pipefail
+        case "$RUNNER_OS" in
+          Linux) os=linux ;;
+          macOS) os=darwin ;;
+          *) echo "::error::unsupported runner OS: $RUNNER_OS"; exit 1 ;;
+        esac
+        case "$RUNNER_ARCH" in
+          X64) arch=amd64 ;;
+          ARM64) arch=arm64 ;;
+          *) echo "::error::unsupported runner architecture: $RUNNER_ARCH"; exit 1 ;;
+        esac
+        expand() {
+          local text=$1
+          text=${text//<version>/$VERSION}
+          text=${text//<os>/$os}
+          text=${text//<arch>/$arch}
+          printf '%s' "$text"
+        }
+        tag=$(expand "$TAG_TEMPLATE")
+        archive=$(expand "$ARCHIVE_TEMPLATE")
+        checksums=$(expand "$CHECKSUMS_TEMPLATE")
+        dir="$RUNNER_TEMP/$COMMAND-$VERSION"
+        rm -rf "$dir"
+        mkdir -p "$dir/bin" "$dir/download"
+        cd "$dir/download"
+        base="https://github.com/$REPOSITORY/releases/download/$tag"
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$archive" "$base/$archive"
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$checksums" "$base/$checksums"
+        # The checksum file lists the archive of every platform, so only the line of this archive is checked.
+        awk -v name="$archive" '$2 == name' "$checksums" > expected
+        if [ ! -s expected ]; then
+          echo "::error::$checksums has no line for $archive"
+          exit 1
+        fi
+        if command -v sha256sum >/dev/null 2>&1; then
+          sha256sum -c expected
+        else
+          shasum -a 256 -c expected
+        fi
+        tar -xzf "$archive" -C "$dir/bin" "$COMMAND"
+        echo "$dir/bin" >> "$GITHUB_PATH"

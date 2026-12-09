@@ -128,8 +128,8 @@ importers:
   facts:
     devDependencies:
       fact-kit:
-        specifier: ^0.14.1
-        version: 0.14.1(oxc-parser@0.155.0)(typescript@7.0.2)
+        specifier: ^0.16.0
+        version: 0.16.0(oxc-parser@0.155.0)(typescript@7.0.2)
       oxc-parser:
         specifier: ^0.155.0
         version: 0.155.0
@@ -143,14 +143,14 @@ importers:
   facts/polyrepo-sdk:
     devDependencies:
       fact-kit:
-        specifier: ^0.14.1
-        version: 0.14.1(oxc-parser@0.155.0)(typescript@7.0.2)
+        specifier: ^0.16.0
+        version: 0.16.0(oxc-parser@0.155.0)(typescript@7.0.2)
 
   facts/polyrepo-sdk-py:
     devDependencies:
       fact-kit:
-        specifier: ^0.14.1
-        version: 0.14.1(oxc-parser@0.155.0)(typescript@7.0.2)
+        specifier: ^0.16.0
+        version: 0.16.0(oxc-parser@0.155.0)(typescript@7.0.2)
 
   packages/polyrepo-sdk:
     devDependencies:
@@ -539,8 +539,8 @@ packages:
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
 
-  fact-kit@0.14.1:
-    resolution: {integrity: sha512-rz2+9YK/T806TzU7HAYz+8jUdTKL4utocOycQiwB5FMrZ+nDSJSXo0X5AQJkfonufyFFL9AzGfqKkjt9B8Xo6w==}
+  fact-kit@0.16.0:
+    resolution: {integrity: sha512-qx2P5RsC+6sdHGtHyvIq7jPDlVAhle4VQY3c9EJ81Rjj6hNrR06gIK/g38N5rnSVKLe1t4e/psCPSF8aUUe7Ag==}
     engines: {node: '>=24.0.0'}
     hasBin: true
     peerDependencies:
@@ -794,7 +794,7 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  fact-kit@0.14.1(oxc-parser@0.155.0)(typescript@7.0.2):
+  fact-kit@0.16.0(oxc-parser@0.155.0)(typescript@7.0.2):
     dependencies:
       ajv: 8.20.0
     optionalDependencies:

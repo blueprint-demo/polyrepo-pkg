@@ -9,7 +9,7 @@
     "check": "fact-kit check"
   },
   "devDependencies": {
-    "fact-kit": "^0.14.1"
+    "fact-kit": "^0.16.0"
   },
   "exports": {
     "./polyrepo-sdk-py/index.json": "./dist/polyrepo-sdk-py/index.json"

@@ -13,7 +13,7 @@ name: close-release
 # 合併、打 tag、刪分支都用 GitHub App 的權杖：GITHUB_TOKEN 打的產品 tag 不觸發 deploy-prod.yml。權杖只在判斷通過之後才取。
 #
 # 另可手動觸發（後備，事件沒接到時補做）：輸入發布線，條件沒成立時失敗並印出原因。手動觸發需要 GitHub App，沒有 App 的倉跑它會在
-# create-github-app-token 失敗。事件觸發時沒有 App 的倉整個 job 略過、結論成功，照舊在本機跑 finalize-release.sh --phase close。
+# 共用的取權杖步驟（.github/actions/app-token）失敗。事件觸發時沒有 App 的倉整個 job 略過、結論成功，照舊在本機跑 finalize-release.sh --phase close。
 # 手動觸發時先檢查觸發者（倉層變數 RELEASE_TRIGGER_ACTORS，逗號分隔的帳號，沒設時不限制，比對的是 github.triggering_actor），
 # 檢查在取 App 權杖之前。workflow_run 觸發時跑的一律是預設分支上的這個檔。
 
@@ -67,6 +67,7 @@ jobs:
       pull-requests: read
       checks: read
       statuses: read
+      id-token: write # OIDC login to the secret service, for the shared App token step
     steps:
       - name: Default branch, read only
         uses: actions/checkout@v7
@@ -110,10 +111,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - id: app-token
         if: steps.ready.outputs.ready == 'true'
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: ./.github/actions/app-token
         with:
           client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
       # the whole history and the tags: close reads origin/main and the release branch; the token stays in the checkout for the pushes
       - name: Default branch with the history, pushing as the App
         if: steps.ready.outputs.ready == 'true'

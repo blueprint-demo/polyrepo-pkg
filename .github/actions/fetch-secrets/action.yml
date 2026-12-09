@@ -1,0 +1,49 @@
+name: fetch-secrets
+description: >
+  Installs the command that fetches values from the secret service (the shared install step), then runs it for one unit and one
+  environment, so the later steps of the job read the values from their environment. The archive is checked against the checksum
+  file of the same release before anything of it runs, and a mismatch fails the job. The job needs permissions: id-token: write,
+  because the command logs in to the secret service with the OIDC token of the job.
+inputs:
+  product:
+    description: the product whose template the command reads
+    required: true
+  unit:
+    description: the unit whose template the command reads
+    required: true
+  env:
+    description: dev, stg or prod
+    required: true
+  deployment:
+    description: >
+      which deployment of the secret service to ask. prod serves the consumers of every environment, stg is for changes to the
+      secret service itself.
+    default: prod
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/install-secret-command
+    - name: Fetch the values of ${{ inputs.unit }} (${{ inputs.env }})
+      shell: bash
+      env:
+        COMMAND: "keyvoke"
+        TENANT: "blueprint-demo"
+        ENTRY_PROD: "vault.unikeel.com"
+        ENTRY_STG: "vault-stg.unikeel-test.com"
+        DEPLOYMENT: ${{ inputs.deployment }}
+        TARGET_PRODUCT: ${{ inputs.product }}
+        TARGET_UNIT: ${{ inputs.unit }}
+        TARGET_ENV: ${{ inputs.env }}
+      run: |
+        set -euo pipefail
+        case "$DEPLOYMENT" in
+          prod) entry=$ENTRY_PROD ;;
+          stg) entry=$ENTRY_STG ;;
+          *) echo "::error::deployment is prod or stg, not $DEPLOYMENT"; exit 1 ;;
+        esac
+        if [ -z "$entry" ]; then
+          echo "::error::the organization gives no entry host for the $DEPLOYMENT deployment"
+          exit 1
+        fi
+        export "KEYVOKE_ENTRY=$entry"
+        "$COMMAND" --org "$TENANT" run --product "$TARGET_PRODUCT" --env "$TARGET_ENV" --unit "$TARGET_UNIT" --output github-env

@@ -722,6 +722,33 @@ dg_need_slug() {
 dg_ops_gh() {
   if [[ -n "${DEPLOY_GATE_OPS_TOKEN:-}" ]]; then GH_TOKEN="$DEPLOY_GATE_OPS_TOKEN" read_retry gh "$@"; else read_retry gh "$@"; fi
 }
+# dg_run_covers <env> <run status> <run conclusion> <jobs>: whether an ops-deploy run puts <env> online. <jobs> is one "status|conclusion|name" line
+# per job of the run. The matrix jobs of ops-deploy.yml are named `iac (<env>)` and `workloads (<env>)`; an older run has the env followed by
+# more values (`iac (stg, unikeel-stg, projects/...`), and the name may be cut. The env is the text after `(` up to the first `,` or `)`. A matrix
+# job that completed as skipped does not count, since it deployed nothing. Returns 0 (covers) or 1.
+#   - the run completed as skipped (the job condition vars.DEPLOY_ENABLED is not true): 0, the caller lets it through as ops-deploy not enabled
+#   - a matrix job of <env> that did not skip: 0. Matrix jobs but none for <env>: 1
+#   - no matrix job, but a `targets` job (the new format whose matrix is not expanded yet): 0 while the run is not completed, because the
+#     caller then waits for it; 1 when it completed, since the matrix stayed empty and nothing was deployed
+#   - neither a matrix job nor `targets` (the format before the matrix, or no job listed yet): 0, as every push run aligned every environment
+dg_run_covers() {
+  local e="$1" st="$2" cc="$3" jobs="$4" jst jcc jname jenv has_matrix=0 has_targets=0 hit=0
+  if [[ "$st" == completed && "$cc" == skipped ]]; then return 0; fi
+  while IFS='|' read -r jst jcc jname; do
+    [[ -n "$jname" ]] || continue
+    case "$jname" in
+      targets) has_targets=1 ;;
+      "iac ("*|"workloads ("*)
+        has_matrix=1
+        if [[ "$jst" == completed && "$jcc" == skipped ]]; then continue; fi
+        jenv="${jname#*\(}"; jenv="${jenv%%[,)]*}"; jenv="${jenv#"${jenv%%[![:space:]]*}"}"; jenv="${jenv%"${jenv##*[![:space:]]}"}"
+        [[ "$jenv" == "$e" ]] && hit=1 ;;
+    esac
+  done <<<"$jobs"
+  if (( has_matrix )); then (( hit )); return; fi
+  if (( has_targets )); then [[ "$st" != completed ]]; return; fi
+  return 0
+}
 # dg_variable <slug> <name>: the Actions variable <name> as a repository sees it, the repository's own first and the organization's only
 # when the repository has none. Sets dg_val to "set:<value>" (empty when neither level has it) and dg_where to 倉層 or 組織層.
 # Each list is read at most once per train_gates call, so DEPLOY_ENABLED and OPS_REPO share the queries. A list that cannot be read dies,
@@ -901,7 +928,7 @@ train_gates() { # train_gates <branch> <line> <stage>
   # condition and deploys whenever the workflow runs: the variable is not read and the gate checks the run as usual.
   if (( DRY_RUN == 0 )) && [[ "${DEPLOY_GATE:-1}" == 1 ]]; then
     local dg_slug="" dg_repo_vars="" dg_org_vars="" dg_repo_read=0 dg_org_read=0 dg_where dg_unit dg_ver dg_tag dg_route dg_st dg_err dg_text dg_id dg_rest dg_concl dg_units dg_enabled="" dg_val dg_why dg_ops="" dg_sha dg_env dg_list dg_status dg_event dg_title dg_hit dg_vers
-    local -A dg_declared=()
+    local -A dg_declared=() dg_jobs=()
     dg_units="$(jq -r --slurpfile cfg "$REPO_ROOT/release-please-config.json" '
       ($cfg[0].packages) as $pkgs
       | to_entries[]
@@ -956,8 +983,9 @@ train_gates() { # train_gates <branch> <line> <stage>
       # organization variable OPS_REPO (a poly repository sets it there for deploy-prerelease.yml, and a local run has no environment
       # variable); this repository when none is set (a monorepo). The variable lists are the ones DEPLOY_ENABLED was read from, read once.
       # The run that decides is the newest one that COVERS the unit, not the run of the declaration commit, for three reasons.
-      #   - ops-deploy.yml has one concurrency group that cancels the older pending run, and every run aligns every unit the environment
-      #     declares (ops-run.sh), so a cancelled run is normal and the next run puts its units online. A cancelled run is passed over.
+      #   - ops-deploy.yml has a concurrency group per phase and environment (job level) that cancels the older pending run, and every run
+      #     aligns every unit the environment declares (ops-run.sh), so a cancelled run is normal and the next run puts its units online.
+      #     A cancelled run is passed over.
       #   - A skipped run is not passed over. Its jobs carry the condition vars.DEPLOY_ENABLED == 'true' (templates/ops ops-deploy.yml), so a
       #     skipped newest run means ops-deploy is not enabled in that repository: nothing is deployed, nothing can be checked, and the gate
       #     lets the unit go with a line saying so, as it does for a deploy-prerelease that is not enabled. Skipping it to look at an older
@@ -965,8 +993,10 @@ train_gates() { # train_gates <branch> <line> <stage>
       #   - A monorepo dispatches ops-deploy at the head of main (run-prerelease.sh), so the headSha of the run is not the declaration commit.
       #   - When the declaration already exists writeback-ops.sh makes no commit, so there is no commit to look for by its message.
       # A run covers the unit when the ops/versions.json at its headSha declares <unit> at <purpose>/<env> with the version of the tag,
-      # and the run aligns that environment: a push run aligns every environment, a workflow_dispatch run only the one in its input env,
-      # which ops-deploy.yml writes into the run name ("ops-deploy <env>", "ops-deploy push" on a push), the only place a run list shows it.
+      # and the run deploys that environment. A workflow_dispatch run deploys only the one in its input env, which ops-deploy.yml writes into
+      # the run name ("ops-deploy <env>"), the only place a run list shows it. A push run deploys only the environments the push touched
+      # (the targets job of ops-deploy.yml), so the jobs of the run say which: a job named `iac (<env>)` or `workloads (<env>)` that did not
+      # skip. A run with no such job is of the format before the matrix, where a push run aligned every environment (dg_run_covers).
       if [[ -z "$dg_ops" ]]; then
         dg_ops="${OPS_REPO:-}"
         if [[ -z "$dg_ops" ]]; then
@@ -1001,6 +1031,13 @@ train_gates() { # train_gates <branch> <line> <stage>
           | (.value // {})[$u] | select(. != null) | if type == "object" then .version else . end' <<<"${dg_declared[$dg_sha]}" 2>/dev/null || true)"
         grep -Fxq -- "$dg_ver" <<<"$dg_vers" || continue
         if [[ "$dg_status" == completed && "$dg_concl" == cancelled ]]; then continue; fi
+        if [[ -z "${dg_jobs[$dg_id]+x}" ]]; then
+          if ! dg_jobs[$dg_id]="$(dg_ops_gh api "repos/${dg_ops}/actions/runs/${dg_id}/jobs?per_page=100" --jq '.jobs[] | "\(.status)|\(.conclusion // "")|\(.name)"' 2>"$dg_err")"; then
+            dg_text="$(cat "$dg_err")"; rm -f "$dg_err"
+            die "部署閘無法讀 ${dg_ops} 的 ops-deploy run ${dg_id} 的 jobs：${dg_text:-gh api 失敗}（查 gh 權限與 token；本機演練可用 DEPLOY_GATE=0 略過）"
+          fi
+        fi
+        dg_run_covers "$dg_env" "$dg_status" "$dg_concl" "${dg_jobs[$dg_id]}" || continue
         dg_hit=1; break
       done <<<"$dg_list"
       rm -f "$dg_err"

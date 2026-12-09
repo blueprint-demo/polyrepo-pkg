@@ -6,7 +6,7 @@ name: release-please
 #
 # Tags created with GITHUB_TOKEN raise no events, so without a GitHub App this workflow has to
 # dispatch the prerelease deploy itself and reconcile what a failed run missed. Set the repository
-# variable RELEASE_PLEASE_APP_CLIENT_ID (and the RELEASE_PLEASE_APP_PRIVATE_KEY secret) and the
+# variable RELEASE_PLEASE_APP_CLIENT_ID (the private key comes through the shared step .github/actions/app-token) and the
 # release runs as the App instead: its tags fire deploy-prerelease's own `push: tags` trigger, and both
 # the dispatch step and the ensure-stage-deploys job switch themselves off. Everything works either way.
 #
@@ -80,10 +80,18 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      id-token: write # OIDC login to the secret service, for the shared App token step
     outputs:
       branch_exists: ${{ steps.branch.outputs.exists }}
       merge_back_ready: ${{ steps.ready.outputs.ready }}
     steps:
+      # The shared App token step is a local action, so the repository is checked out before it. Only .github/actions is
+      # needed here: the checkout below fetches the rest with the token of the App.
+      - name: Shared steps
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
       # Only when the App is configured; otherwise the step is skipped and its empty output falls
       # through to GITHUB_TOKEN below. The App needs Contents, Pull requests, Issues and Workflows (write), and Actions (read):
       # release-please labels its PRs, and PR labels go through the Issues API. Workflows is for sync-release-tools.yml,
@@ -92,10 +100,9 @@ jobs:
       # It comes before the checkout so that the checkout keeps the App token for the push of the pin step.
       - id: app-token
         if: vars.RELEASE_PLEASE_APP_CLIENT_ID != ''
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: ./.github/actions/app-token
         with:
           client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
 
       - uses: actions/checkout@v7
         with:
@@ -195,12 +202,19 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      id-token: write # OIDC login to the secret service, for the shared App token step
     steps:
+      # The shared App token step is a local action, so the repository is checked out before it. Only .github/actions is
+      # needed here: the checkout below fetches the rest with the token of the App.
+      - name: Shared steps
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
       - id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: ./.github/actions/app-token
         with:
           client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
