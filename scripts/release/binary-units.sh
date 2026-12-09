@@ -25,7 +25,9 @@
 #   - a GA formula that already says this version is left alone, and one that says a higher version is not changed
 #
 # usage: binary-units.sh [--dry-run] <path>...      units whose publish.to is not binary are skipped
-#   --dry-run                  print the release (tag, archives, formula) and write nothing: nothing is built, released or pushed
+#   --dry-run                  build, pack, checksum and check the version as a release does (the archives and the checksum file are in
+#                              BINARY_OUT), then print the release (tag, archives, formula). It needs no unit tag and does not read the
+#                              release repository: nothing is released or pushed
 #   BINARY_RELEASE_REPOSITORY  the name of the release repository without the owner (binaryReleaseRepository of the organization values)
 #   BINARY_RELEASE_OWNER       owner of that repository (default: the owner of GITHUB_REPOSITORY)
 #   BINARY_RELEASE_REMOTE      full remote URL or path of the release repository for git (tests use a local bare repository)
@@ -216,20 +218,9 @@ binary_unit() { # binary_unit <path>
   tag="$(unit_tag "$p" "$ver")"
   repo="$(release_repo)"
 
-  if (( dry )); then
-    echo "## $comp  ($p $ver)"
-    echo "release repo  $repo"
-    echo "release tag   $tag$( (( pre )) && echo ' (prerelease)')"
-    for plat in "${platforms[@]}"; do echo "archive       ${cmd}-${ver}-${plat%%/*}-${plat#*/}.tar.gz"; done
-    for link in ${links[@]+"${links[@]}"}; do echo "link          $link -> $cmd"; done
-    echo "checksum      ${cmd}-${ver}.sha256"
-    if (( pre )); then echo "formula       not changed (prerelease)"; else echo "formula       Formula/${cmd}.rb"; fi
-    echo "dry run: nothing built, released or pushed"
-    return 0
-  fi
-
   ref="$tag"
-  git rev-parse -q --verify "refs/tags/$ref^{commit}" >/dev/null 2>&1 || die "release tag $ref does not exist, so $p $ver has not been released"
+  # a dry run can run before the unit tag exists, so only a real run needs the tag
+  (( dry )) || git rev-parse -q --verify "refs/tags/$ref^{commit}" >/dev/null 2>&1 || die "release tag $ref does not exist, so $p $ver has not been released"
   command -v go >/dev/null 2>&1 || die "找不到 go：binary job 要先用 actions/setup-go 裝 go.mod 指定的版本"
   work="${BINARY_OUT:-$REPO_ROOT/tmp/binary}/${comp}-${ver}"
   out="$work/out"
@@ -259,6 +250,18 @@ binary_unit() { # binary_unit <path>
   fi
   sum_have="$("$bin" --version 2>&1)" || die "$cmd --version 在 ${host} 失敗：$sum_have"
   [[ "$sum_have" == *"$ver"* ]] || die "$cmd --version 印的是「${sum_have}」，沒有版號 ${ver}：版號要從 version.txt 進到執行檔裡"
+
+  if (( dry )); then # built and checked above; the release repository is not read and nothing is released or pushed
+    echo "## $comp  ($p $ver)"
+    echo "release repo  $repo"
+    echo "release tag   $tag$( (( pre )) && echo ' (prerelease)')"
+    for plat in "${platforms[@]}"; do echo "archive       ${cmd}-${ver}-${plat%%/*}-${plat#*/}.tar.gz"; done
+    for link in ${links[@]+"${links[@]}"}; do echo "link          $link -> $cmd"; done
+    echo "checksum      ${cmd}-${ver}.sha256"
+    if (( pre )); then echo "formula       not changed (prerelease)"; else echo "formula       Formula/${cmd}.rb"; fi
+    echo "dry run: built, nothing released or pushed"
+    return 0
+  fi
 
   # what the release repository has now
   local view rc=0 existing

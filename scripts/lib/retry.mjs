@@ -3,6 +3,8 @@
 // as `non-200 OK status code: 503 Service Unavailable`, with no `HTTP` before the code), a connect timeout (Linux, macOS and Go wordings), a
 // connection that could not be made at all (gh's `error connecting to <host>`, git's `Could not resolve host` and `Couldn't connect to server`) and a break of the connection itself:
 // a TLS handshake timeout, a socket the host could not open (no local address, no network, no route), a connection reset by the peer, and a Go net/http read that ends in EOF (`Get "<url>": EOF`, `unexpected EOF`).
+// npm reads of GitHub Packages and of npmjs word the same errors as error codes: `code E503` (also `"code": "E503"` in --json), and
+// the Node socket codes ECONNRESET, ETIMEDOUT, ESOCKETTIMEDOUT, EAI_AGAIN and ENOTFOUND.
 // Nothing else counts: another 5xx, a 4xx, a refused write, a dropped credential and a text that only has the letters EOF in it (a
 // heredoc marker, EOFError) do not get better by asking again.
 //
@@ -44,8 +46,14 @@ export function transientOf(text) {
   const codes = [...s.matchAll(/\bHTTP\/?\s*(\d{3})\b/gi), ...s.matchAll(/requested URL returned error:\s*(\d{3})\b/gi)].map((m) => m[1]);
   // gh's `error fetching labels: non-200 OK status code: 503 Service Unavailable`: the same error as `HTTP 503`
   codes.push(...[...s.matchAll(/non-200 OK status code:\s*(\d{3})\b/gi)].map((m) => m[1]));
+  // npm's `npm error code E503` and, with --json, `"code": "E503"`
+  codes.push(...[...s.matchAll(/\bcode"?:?\s*"?E(\d{3})\b/g)].map((m) => m[1]));
   const code = codes.find((c) => CODES.includes(c));
   if (code) return `HTTP ${code}`;
+  // the Node socket codes npm prints as `code ECONNRESET` or in `request to <url> failed, reason: ...`
+  if (/\bECONNRESET\b/.test(s)) return "Connection Reset";
+  if (/\b(?:ETIMEDOUT|ESOCKETTIMEDOUT)\b/.test(s)) return "Connect Timeout";
+  if (/\b(?:EAI_AGAIN|ENOTFOUND)\b/.test(s)) return "Connect Failure";
   // the connect timeout in its three wordings: Linux `connect: connection timed out`, macOS `connect: operation timed out`, and Go's
   // `dial tcp <addr>: i/o timeout`; only the text after `connect:` or `dial tcp ...:` counts, not any text that says timed out
   if (/Connect Timeout|connect: (?:connection|operation) timed out|Connection timed out|\bdial tcp [^\n]*:\s*i\/o timeout\b/i.test(s)) return "Connect Timeout";

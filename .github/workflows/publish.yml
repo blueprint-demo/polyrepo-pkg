@@ -273,6 +273,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      id-token: write # OIDC login to the secret service, for the shared App token step
     # 一次一個寫入者，兩次發版不會搶同一個 main。同一個 group 只留一個排隊的 run，新的進來會取消舊的，
     # 被取消那次的版本因此沒有推到鏡像。mirror-units.sh 每次都補齊鏡像缺的所有版本（比對來源的單元 tag
     # 與鏡像已有的 tag），下一次執行就會補上，不靠這個 run 一定跑完。
@@ -288,10 +289,9 @@ jobs:
           persist-credentials: false
       - id: app-token
         if: ${{ !inputs.dry_run }}
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: ./.github/actions/app-token
         with:
           client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ needs.plan.outputs.mirrors }}
           permission-contents: write
@@ -322,6 +322,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      id-token: write # OIDC login to the secret service, for the shared App token step
     concurrency:
       group: binary
       cancel-in-progress: false
@@ -353,10 +354,9 @@ jobs:
           cache: false
       - id: app-token
         if: ${{ !inputs.dry_run }}
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: ./.github/actions/app-token
         with:
           client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ""
           permission-contents: write

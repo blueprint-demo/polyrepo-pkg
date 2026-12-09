@@ -172,7 +172,9 @@ Release-Train-Units: $train_units}"
       if (( DRY_RUN )); then info "[dry-run] 套用 $(git log -1 --format='%h %s' "$c")"; continue; fi
       # 失敗多半是 apply 留下衝突。有 facts/ 時交給 fact-kit merge-since 解只差 since 的衝突；其他差異、
       # 非衝突的失敗與沒有 facts/ 的倉庫都在這裡停下。每次重跑都從 origin/main 重建合回分支，手動解的不會保留。
-      if ! git diff "$c^" "$c" -- . "${MERGE_BACK_EXCLUDE[@]}" | git apply --3way --allow-empty; then
+      # --binary: files marked -diff in .gitattributes (pnpm-lock.yaml) otherwise come out as "Binary files differ",
+      # which git apply refuses without a full index line.
+      if ! git diff --binary "$c^" "$c" -- . "${MERGE_BACK_EXCLUDE[@]}" | git apply --3way --allow-empty; then
         facts_settle_since_conflicts "$(git log -1 --format='%h %s' "$c")"
       fi
     done

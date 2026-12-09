@@ -45,12 +45,22 @@ jobs:
     if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # OIDC login to the secret service, for the shared App token step
+    permissions:
+      contents: read
+      id-token: write
     steps:
+      # The shared App token step is a local action, so the repository is checked out before it. Only .github/actions is
+      # needed here: the checkout below fetches the rest with the token of the App.
+      - name: Shared steps
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
       - id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: ./.github/actions/app-token
         with:
           client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
       - name: Release branch at the root
         uses: actions/checkout@v7
         with:

@@ -154,6 +154,9 @@ jobs:
         if: contains(steps.langs.outputs.langs, 'go')
         with:
           go-version: "1.24"
+          # Actions cache only on GitHub-hosted runners: on self-hosted, restoring it untars into the runner's shared
+          # GOCACHE/GOMODCACHE while other jobs read them (blueprint-shared.git-flow.runner-rule-setup-cache).
+          cache: ${{ runner.environment == 'github-hosted' }}
       - name: Build (Python, Rust and Go units)
         run: bash scripts/ci/run-units.sh build
         env:
@@ -185,6 +188,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read # release-train.sh reads the Release PR branch with git fetch, which needs no pull-requests scope
+      packages: read # check-facts-published.sh reads the published facts packages of a private registry such as GitHub Packages
     steps:
       - uses: actions/checkout@v7
         with:
@@ -213,6 +217,15 @@ jobs:
         run: bash scripts/ci/pin-train.sh
       - name: fact-kit check (every facts package)
         run: bash scripts/ci/check-facts.sh
+      # Compares the fact rows of every published facts package with the newest published version that is not above the version in
+      # this checkout: a row a published version has must stay as it is. The script builds what it compares. The token is named
+      # FACTS_REGISTRY_TOKEN, not GH_TOKEN (the Train step above is the only step that has it) and not NODE_AUTH_TOKEN (a job with
+      # that name needs the publish enable condition); the script writes it into a temporary npm userconfig and sends it to the
+      # registry of the package only. A package with no published version is skipped, and a registry that refuses or fails fails the step.
+      - name: published fact rows are unchanged
+        run: bash scripts/ci/check-facts-published.sh
+        env:
+          FACTS_REGISTRY_TOKEN: ${{ github.token }}
       - name: describes is written with describesOf
         run: bash scripts/ci/check-facts-describes.sh
 

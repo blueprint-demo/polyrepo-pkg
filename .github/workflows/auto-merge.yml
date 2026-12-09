@@ -122,6 +122,10 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # OIDC login to the secret service, for the shared App token step
+    permissions:
+      contents: read
+      id-token: write
     steps:
       # the base branch's scripts/lib/retry.mjs, as in decide: never the code of the pull request
       - uses: actions/checkout@v7
@@ -131,10 +135,9 @@ jobs:
         with:
           install: "false"
       - id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        uses: ./.github/actions/app-token
         with:
           client-id: ${{ vars.RELEASE_PLEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_PLEASE_APP_PRIVATE_KEY }}
       # --match-head-commit makes gh refuse the merge when a commit was pushed after the checks were read.
       # Pull requests merged at the same moment into one base can get HTTP 405 "Base branch was modified" for the one that lost the
       # race (reported by users; the GitHub documentation does not mention it). scripts/lib/retry.mjs merge asks again after that

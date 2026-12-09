@@ -85,6 +85,25 @@ facts_components() {
   return 0
 }
 
+# facts_published_dirs → the directory of every facts package that is published, one per line: each aggregate package
+# (facts_roots), then each component or single-layer package facts_components lists. A package whose package.json says
+# "private": true is left out, because nothing of it is on a registry. Builds the component packages first (facts_components),
+# so a caller can build the aggregates and read the built indexes afterwards.
+facts_published_dirs() {
+  has_facts || return 0
+  local dir comps
+  local -A seen=()
+  comps="$(facts_components)"
+  while IFS= read -r dir; do
+    [[ -n "$dir" && -z "${seen[$dir]:-}" ]] || continue
+    seen[$dir]=1
+    [[ -f "$dir/package.json" ]] || continue
+    [[ "$(jq -r '.private // false' "$dir/package.json")" == "true" ]] && continue
+    printf '%s\n' "$dir"
+  done < <(facts_roots; cut -f1 <<<"$comps")
+  return 0
+}
+
 # facts_package_dirs → every component package directory, one per line: a facts/*/ or a directory under another aggregate
 # (facts_roots) that has a package.json and a fact-kit.config.json or a facts/ directory, or a directory
 # release-please-config.json lists with a fact-kit.config.json. A directory whose fact-kit.config.json has an "aggregate" key

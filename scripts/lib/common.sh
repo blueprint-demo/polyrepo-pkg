@@ -125,7 +125,7 @@ external_retry() { # external_retry <push|merge> <target> <cmd>...
 # reads: a write is never wrapped here, because a write that failed with a 5xx may have happened (use external_retry for the writes
 # that are safe to repeat). A git read gets RETRY_TIMEOUT 600 unless the caller set one, because a fetch may run longer than the 120
 # seconds that retry.mjs allows one attempt of a read by default.
-read_retry() { # read_retry <gh|git> <args>...
+read_retry() { # read_retry <gh|git|npm> <args>...
   if [[ "$1" == git && -z "${RETRY_TIMEOUT:-}" ]]; then RETRY_TIMEOUT="${GIT_READ_TIMEOUT:-600}" node "$RETRY_MJS" read -- "$@"
   else node "$RETRY_MJS" read -- "$@"; fi
 }
@@ -135,7 +135,10 @@ run_read() {
   if (( DRY_RUN )); then printf '%s\n' "  [dry-run] $*"; else printf '%s\n' "  \$ $*"; read_retry "$@"; fi
 }
 
+# remote_target: <host>/<owner>/<name> of the origin remote, the label external_retry reports a write under.
 remote_target() { git remote get-url origin 2>/dev/null | sed -E 's#(git@|https://)([^/:]+)[:/]#\2/#; s#\.git$##; s#^[^@]+@##'; }
+# remote_repo: <owner>/<name> of the origin remote, the form gh api and gh -R take; empty when origin is not set.
+remote_repo() { local t; t="$(remote_target)"; [[ "$t" == */*/* ]] && printf '%s\n' "${t#*/}"; }
 
 require_clean_tree() {
   [[ -z "$(git status --porcelain)" ]] && return 0

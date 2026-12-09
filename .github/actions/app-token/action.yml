@@ -1,0 +1,50 @@
+name: app-token
+description: >
+  Makes the installation token of the GitHub App that the workflows use. This is the only place in the repository that holds
+  the private key of the App as an input of actions/create-github-app-token, so where the key comes from changes here and in
+  no workflow. The token is revoked when the job ends.
+inputs:
+  client-id:
+    description: the client id of the GitHub App
+    required: true
+  owner:
+    description: the owner of the repositories the token is for. Empty means the owner of this repository
+    default: ""
+  repositories:
+    description: the repositories of the owner the token is for, comma or newline separated. Empty means what create-github-app-token does with it
+    default: ""
+  permission-contents:
+    description: the contents permission of the token, read or write. Empty means every permission of the installation
+    default: ""
+  permission-actions:
+    description: the actions permission of the token, read or write. Empty means every permission of the installation
+    default: ""
+outputs:
+  token:
+    description: the installation token
+    value: ${{ steps.make.outputs.token }}
+runs:
+  using: composite
+  steps:
+    # The key is fetched from the secret service into the environment of this job, as text (PEM, not a file). The job needs
+    # permissions: id-token: write.
+    - uses: ./.github/actions/fetch-secrets
+      with:
+        product: "_org"
+        unit: "github-app"
+        env: "prod"
+        deployment: "prod"
+    - id: make
+      uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ env.RELEASE_PLEASE_APP_PRIVATE_KEY }}
+        owner: ${{ inputs.owner }}
+        repositories: ${{ inputs.repositories }}
+        permission-contents: ${{ inputs.permission-contents }}
+        permission-actions: ${{ inputs.permission-actions }}
+    # The fetch put the key in the environment of every later step of the job. The token is made, so the key is emptied there.
+    - name: Clear the private key from the environment
+      if: always()
+      shell: bash
+      run: echo "RELEASE_PLEASE_APP_PRIVATE_KEY=" >> "$GITHUB_ENV"
